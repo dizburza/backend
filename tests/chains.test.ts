@@ -1,5 +1,6 @@
 import { after, afterEach, describe, it } from "node:test";
 import assert from "node:assert/strict";
+import { createHash } from "node:crypto";
 import { Address, Keypair, nativeToScVal, StrKey, xdr } from "@stellar/stellar-sdk";
 import { ethers } from "ethers";
 import { server, sql } from "./helpers/harness.js";
@@ -211,6 +212,16 @@ describe("stellar signed messages", () => {
   it("do not vouch for a contract account", () => {
     const kp = Keypair.random();
     assert.equal(verifyStellarMessage(MESSAGE, signStellarMessage(kp, MESSAGE), TOKEN), false);
+  });
+
+  it("are exactly the SEP-53 construction: SHA-256 of the fixed prefix and the message, signed with Ed25519", () => {
+    const kp = Keypair.random();
+    const digest = createHash("sha256")
+      .update(Buffer.concat([Buffer.from("Stellar Signed Message:\n"), Buffer.from(MESSAGE)]))
+      .digest();
+    const spelledOut = Buffer.from(kp.sign(digest)).toString("base64");
+    assert.equal(signStellarMessage(kp, MESSAGE), spelledOut);
+    assert.equal(verifyStellarMessage(MESSAGE, spelledOut, kp.publicKey()), true);
   });
 
   it("are not the same bytes as a bare hash of the message, so they cannot double as a transaction signature", () => {
