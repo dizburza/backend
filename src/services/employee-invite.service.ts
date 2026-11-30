@@ -1,6 +1,7 @@
 import { and, eq, sql } from "drizzle-orm";
 import { db } from "../db/client.js";
 import { organizationMembers, organizations } from "../db/schema.js";
+import { isValidAddress, normalizeAddress } from "../chains/address.js";
 import { AppError } from "../middlewares/errorHandler.middleware.js";
 import { isUniqueViolation } from "../utils/pgError.util.js";
 import logger from "../utils/logger.util.js";
@@ -16,6 +17,12 @@ export interface EmployeeSeed {
   salary: string;
   department?: string;
   employeeId?: string;
+  /**
+   * Optional. A person whose wallet is already known is added as a joined
+   * employee and sent no invitation, since there is nothing left for them to
+   * claim. Without it the row waits for them to claim it through the link.
+   */
+  walletAddress?: string;
 }
 
 export type SeedStatus = "added" | "skipped" | "error";
@@ -28,6 +35,7 @@ export interface SeedOutcome {
   phone: string;
   jobRole: string;
   salary: string;
+  walletAddress: string;
   status: SeedStatus;
   message?: string;
 }
@@ -66,9 +74,9 @@ export const EMPLOYEE_CSV_HEADERS = [
 export class EmployeeInviteService {
   static csvTemplate(): string {
     return [
-      "surname,firstname,email,phone,jobRole,salary",
-      "Adeoye,Adetola,adetola@example.com,+2348012345678,HR Manager,500000",
-      "Balogun,Timi,timi@example.com,+2348098765432,Graphics Designer,420000",
+      "surname,firstname,email,phone,jobRole,salary,wallet",
+      "Adeoye,Adetola,adetola@example.com,+2348012345678,HR Manager,500000,",
+      "Balogun,Timi,timi@example.com,+2348098765432,Graphics Designer,420000,",
     ].join("\n");
   }
 
@@ -131,7 +139,8 @@ export class EmployeeInviteService {
           phone: row.phone?.trim() || null,
           name: `${row.firstname.trim()} ${row.surname.trim()}`.trim(),
           role: "employee",
-          status: "invited",
+          status: outcome.walletAddress ? "joined" : "invited",
+          address: outcome.walletAddress || null,
           jobRole: row.jobRole.trim(),
           salary: await TokenService.parse(row.salary.trim()).then((v) => v.toString()),
           department: row.department?.trim() || null,
@@ -139,7 +148,9 @@ export class EmployeeInviteService {
         });
 
         seenInFile.add(email);
-        mailTo.push({ email, name: `${row.firstname.trim()} ${row.surname.trim()}`.trim() });
+        if (!outcome.walletAddress) {
+          mailTo.push({ email, name: `${row.firstname.trim()} ${row.surname.trim()}`.trim() });
+        }
         details.push(outcome);
       } catch (error) {
         // The unique index on (organization, lower(email)) is the authority on
@@ -149,7 +160,9 @@ export class EmployeeInviteService {
           ...outcome,
           status: isUniqueViolation(error) ? "skipped" : "error",
           message: isUniqueViolation(error)
-            ? "Already invited to this organization"
+            ? outcome.walletAddress
+              ? "Already added, or this wallet is employed elsewhere"
+              : "Already invited to this organization"
             : "Could not be saved",
         });
       }
@@ -216,6 +229,7 @@ export class EmployeeInviteService {
     const phone = (row.phone || "").trim();
     const jobRole = (row.jobRole || "").trim();
     const salary = (row.salary || "").trim();
+    const walletAddress = (row.walletAddress || "").trim();
 
     const base = {
       row: rowNumber,
@@ -225,6 +239,7 @@ export class EmployeeInviteService {
       phone,
       jobRole,
       salary,
+      walletAddress: walletAddress ? normalizeAddress(walletAddress) : "",
     };
 
     const missing: string[] = [];
@@ -240,6 +255,10 @@ export class EmployeeInviteService {
 
     if (!EMAIL.test(email)) {
       return { ...base, status: "error", message: "Not a valid email address" };
+    }
+
+    if (walletAddress && !isValidAddress(walletAddress)) {
+      return { ...base, status: "error", message: "Not a valid wallet address" };
     }
 
     try {
@@ -321,6 +340,7 @@ export class EmployeeInviteService {
         salary: at("salary"),
         department: at("department"),
         employeeId: at("employeeid"),
+        walletAddress: at("wallet") || at("walletaddress") || at("address"),
       };
     });
   }
