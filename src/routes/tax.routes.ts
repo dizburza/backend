@@ -7,6 +7,7 @@ import {
   requireTaxLineSigner,
 } from "../middlewares/membership.middleware.js";
 import { validate } from "../middlewares/validation.middleware.js";
+import { ValidationUtil } from "../utils/validation.util.js";
 
 const router = Router();
 
@@ -48,7 +49,7 @@ router.post(
   validate([
     param("organizationId").isUUID().withMessage("Invalid organization ID"),
     body("addresses").isArray({ min: 1, max: 500 }).withMessage("addresses must be a non-empty array"),
-    body("addresses.*").isEthereumAddress().withMessage("Invalid wallet address"),
+    body("addresses.*").custom(ValidationUtil.isValidAddress).withMessage("Invalid wallet address"),
   ]),
   requireOrganizationSigner,
   TaxController.preview
