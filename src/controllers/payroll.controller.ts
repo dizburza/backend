@@ -1,4 +1,5 @@
 import { Request, Response } from "express";
+import { IndexerService } from "../services/indexer.service.js";
 import { PayrollService } from "../services/payroll.service.js";
 import { ApiResponse } from "../utils/response.util.js";
 import { asyncHandler } from "../middlewares/errorHandler.middleware.js";
@@ -86,6 +87,10 @@ export class PayrollController {
         executorAddress,
         txHash
       );
+
+      // The browser reports a hash it has only submitted. Resolving it here is
+      // what refreshes balances and history for everyone it paid.
+      void IndexerService.indexWhenMined(txHash);
 
       ApiResponse.success(res, batch, "Batch execution recorded successfully");
     }

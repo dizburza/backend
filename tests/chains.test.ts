@@ -373,6 +373,28 @@ describe("indexing a transaction through the adapter", () => {
     }
   });
 
+  it("keeps asking until a freshly submitted transaction is in a ledger", async () => {
+    const hash = `0x${"34".repeat(32)}`;
+    const from = ethers.Wallet.createRandom().address;
+    const to = ethers.Wallet.createRandom().address;
+    let asks = 0;
+    useChain({
+      ...recorder().adapter,
+      async resolveTransfers() {
+        asks += 1;
+        return asks < 3 ? [] : [{ txHash: hash, logIndex: 0, blockNumber: 1, from, to, value: 7n }];
+      },
+    });
+    try {
+      assert.equal(await IndexerService.indexWhenMined(hash, 5, 1), 1);
+      assert.equal(asks, 3);
+      useChain({ ...recorder().adapter, async resolveTransfers() { return []; } });
+      assert.equal(await IndexerService.indexWhenMined(`0x${"56".repeat(32)}`, 2, 1), 0, "gives up quietly");
+    } finally {
+      await sql`delete from transactions where tx_hash = ${hash}`;
+    }
+  });
+
   it("refuses a hash that is not valid for the active chain without asking the adapter", async () => {
     let asked = false;
     useChain({

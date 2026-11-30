@@ -279,6 +279,25 @@ export class IndexerService {
   }
 
   /**
+   * Index a transaction the browser has only just submitted, retrying until it
+   * is in a ledger. Used where nothing else will notice it: with the cursor off
+   * the balances would otherwise stay stale until someone happened to ask.
+   * Gives up quietly, since the response that triggered it is already sent.
+   */
+  static async indexWhenMined(txHash: string, attempts = 15, delayMs = 2_000): Promise<number> {
+    for (let attempt = 0; attempt < attempts; attempt++) {
+      try {
+        const saved = await IndexerService.indexTransactionByHash(txHash);
+        if (saved.length > 0) return saved.length;
+      } catch (error) {
+        logger.warn(`Could not index ${txHash} yet:`, error);
+      }
+      await new Promise((resolve) => setTimeout(resolve, delayMs));
+    }
+    return 0;
+  }
+
+  /**
    * Verify a single transaction against the chain and index its transfers.
    * Used by POST /transactions/record so a client can only ever accelerate
    * indexing of something that genuinely happened.
