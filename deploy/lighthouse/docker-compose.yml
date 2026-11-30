@@ -1,0 +1,64 @@
+# Dizburza's API on the shared Lighthouse box, with its own Postgres.
+#   cd /opt/dizburza && docker compose pull && docker compose up -d
+# The image is built by GitHub Actions, so the box needs this file and a .env, not the source.
+# The port is published on localhost only. The public way in is Caddy, over the plague_default network.
+name: dizburza
+services:
+  postgres:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_USER: dizburza
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD}
+      POSTGRES_DB: dizburza
+    volumes:
+      - dizburza_pg:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U dizburza -d dizburza"]
+      interval: 10s
+      timeout: 3s
+      retries: 10
+    mem_limit: 192m
+    cpus: 0.5
+    restart: unless-stopped
+
+  api:
+    image: ghcr.io/dizburza/backend:${API_TAG:-stellar-chain}
+    # Pending migrations first, so a new image never meets an old schema.
+    command: ["sh", "-c", "node dist/db/migrate.js && node dist/server.js"]
+    depends_on:
+      postgres:
+        condition: service_healthy
+    environment:
+      NODE_ENV: production
+      PORT: 5050
+      DATABASE_URL: postgres://dizburza:${POSTGRES_PASSWORD}@postgres:5432/dizburza
+      DIRECT_DATABASE_URL: postgres://dizburza:${POSTGRES_PASSWORD}@postgres:5432/dizburza
+      JWT_SECRET: ${JWT_SECRET:?set JWT_SECRET}
+      FRONTEND_URL: ${FRONTEND_URL:?set FRONTEND_URL}
+      AUTH_DOMAIN: ${AUTH_DOMAIN:-}
+      CHAIN_KIND: stellar
+      CHAIN_ID: ${CHAIN_ID:-1001}
+      PAYROLL_TOKEN_ADDRESS: ${PAYROLL_TOKEN_ADDRESS:?set PAYROLL_TOKEN_ADDRESS}
+      STELLAR_RPC_URL: ${STELLAR_RPC_URL:-https://soroban-testnet.stellar.org}
+      STELLAR_NETWORK_PASSPHRASE: ${STELLAR_NETWORK_PASSPHRASE:-Test SDF Network ; September 2015}
+      INDEXER_ENABLED: "false"
+      LIVE_LISTENER_ENABLED: "false"
+      RESEND_API_KEY: ${RESEND_API_KEY:-}
+      EMAIL_FROM_ADDRESS: ${EMAIL_FROM_ADDRESS:-}
+    ports:
+      - "127.0.0.1:5050:5050"
+    networks:
+      default:
+      plague:
+        aliases: [dizburza-api]
+    mem_limit: 384m
+    cpus: 1.0
+    restart: unless-stopped
+
+networks:
+  plague:
+    external: true
+    name: plague_default
+
+volumes:
+  dizburza_pg:
