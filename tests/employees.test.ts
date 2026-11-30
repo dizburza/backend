@@ -98,4 +98,24 @@ describe("adding staff with a known wallet", () => {
     assert.equal(batch.recipients.length, 1);
     assert.equal(batch.recipients[0].userId, null);
   });
+
+  it("lists recorded batches in the shape the payroll page reads", async () => {
+    const owner = ethers.Wallet.createRandom().address.toLowerCase();
+    const org = await organization({ owner });
+    const wallet = ethers.Wallet.createRandom().address;
+
+    await PayrollService.recordBatchCreation({
+      batchName: `list-${Date.now()}`,
+      organizationId: org.id,
+      organizationAddress: org.treasury,
+      creatorAddress: owner,
+      recipients: [{ walletAddress: wallet, amount: "1000", employeeName: "Test Staff6" }],
+    });
+    const overview = await PayrollService.getBatchesOverview(org.id);
+
+    assert.equal(overview.totalBatches, 1);
+    assert.equal(overview.batches.length, 1);
+    assert.equal(overview.stats.pending, 1);
+    assert.equal(overview.organization.slug, org.slug);
+  });
 });

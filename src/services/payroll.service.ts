@@ -1069,6 +1069,31 @@ export class PayrollService {
     );
   }
 
+  /** The shape the payroll page reads: the list, plus the counts above it. */
+  static async getBatchesOverview(organizationId: string, status?: string) {
+    const [organization] = await db
+      .select({ name: organizations.name, slug: organizations.slug })
+      .from(organizations)
+      .where(eq(organizations.id, organizationId))
+      .limit(1);
+    if (!organization) throw new AppError("Organization not found", 404);
+
+    const batches = await this.getBatchesForOrganization(organizationId, status);
+    const count = (s: string) => batches.filter((b) => b.status === s).length;
+
+    return {
+      organization,
+      batches,
+      totalBatches: batches.length,
+      stats: {
+        pending: count("pending"),
+        approved: count("approved"),
+        executed: count("executed"),
+        cancelled: count("cancelled"),
+      },
+    };
+  }
+
   /**
    * Mark expired batches (cron job or manual trigger)
    */

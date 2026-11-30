@@ -100,12 +100,9 @@ export class PayrollController {
     const idParam = Array.isArray(id) ? id[0] : id;
     const { status } = req.query;
 
-    const batches = await PayrollService.getBatchesForOrganization(
-      idParam,
-      status as string | undefined
-    );
+    const overview = await PayrollService.getBatchesOverview(idParam, status as string | undefined);
 
-    ApiResponse.success(res, batches);
+    ApiResponse.success(res, overview);
   });
 
   /**
