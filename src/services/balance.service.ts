@@ -1,12 +1,13 @@
 import { ethers } from "ethers";
 import { and, eq } from "drizzle-orm";
-import { provider } from "../config/blockchain.js";
+import { chain } from "../chains/index.js";
 import { db } from "../db/client.js";
 import { balances } from "../db/schema.js";
 import type { Balance } from "../db/types.js";
 import { eventHub } from "./events.service.js";
 import { TokenService } from "./token.service.js";
 import logger from "../utils/logger.util.js";
+import { normalizeAddress } from "../chains/address.js";
 
 // How long a cached balance is served without a background refresh. Transfers
 // invalidate immediately via the indexer, so this only covers movements the
@@ -48,7 +49,7 @@ export class BalanceService {
    * Concurrent callers for the same address share one RPC call.
    */
   static async refresh(address: string): Promise<Balance> {
-    const normalized = address.toLowerCase();
+    const normalized = normalizeAddress(address);
 
     const existing = BalanceService.inflight.get(normalized);
     if (existing) return existing;
@@ -56,10 +57,7 @@ export class BalanceService {
     const task = (async () => {
       const token = await TokenService.getDefault();
 
-      const [raw, blockNumber] = await Promise.all([
-        TokenService.contractFor(token).balanceOf(normalized) as Promise<bigint>,
-        provider.getBlockNumber().catch(() => undefined),
-      ]);
+      const { raw, blockNumber } = await (await chain()).getBalance(normalized, token.address);
 
       const values = {
         raw: raw.toString(),
@@ -101,7 +99,7 @@ export class BalanceService {
    * Cached read. Never blocks on RPC unless this address has never been seen.
    */
   static async get(address: string): Promise<BalanceView> {
-    const normalized = address.toLowerCase();
+    const normalized = normalizeAddress(address);
 
     const token = await TokenService.getDefault();
 
@@ -135,7 +133,7 @@ export class BalanceService {
    * touched address and pushes the new values to connected clients.
    */
   static async invalidate(addresses: string[]): Promise<void> {
-    const unique = Array.from(new Set(addresses.map((a) => a.toLowerCase())));
+    const unique = Array.from(new Set(addresses.map((a) => normalizeAddress(a))));
 
     await Promise.all(
       unique.map((address) =>

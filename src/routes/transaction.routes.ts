@@ -57,7 +57,7 @@ router.post(
   transactionLimiter,
   validate([
     body("txHash")
-      .matches(/^0x[0-9a-fA-F]{64}$/)
+      .custom(ValidationUtil.isValidTxHash)
       .withMessage("A valid 32-byte transaction hash is required"),
   ]),
   RealtimeController.watchTransaction

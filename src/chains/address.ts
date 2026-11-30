@@ -1,4 +1,4 @@
-import { StrKey } from "@stellar/stellar-base";
+import { StrKey } from "@stellar/stellar-sdk";
 import { ethers } from "ethers";
 import { ENV } from "../config/environment.js";
 
@@ -50,6 +50,21 @@ export function normalizeAddress(
 ): string | undefined {
   if (address === null || address === undefined) return undefined;
   return kind === "stellar" ? address.toUpperCase() : address.toLowerCase();
+}
+
+/**
+ * Transaction hashes are 32 bytes on both chains. evm writes them with a 0x
+ * prefix, Stellar as bare hex. Like addresses, the answer depends only on the
+ * chain kind, so it lives here and not on the adapter.
+ */
+export function isValidTxHash(hash: string, kind: ChainKind = activeChainKind()): boolean {
+  if (typeof hash !== "string") return false;
+  return kind === "stellar" ? /^[0-9a-fA-F]{64}$/.test(hash) : /^0x[0-9a-fA-F]{64}$/.test(hash);
+}
+
+/** Hex is stored lowercase on both chains. */
+export function normalizeTxHash(hash: string): string {
+  return hash.toLowerCase();
 }
 
 /** Same address, whatever case each side arrived in. */

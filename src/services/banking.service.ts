@@ -11,9 +11,10 @@ import {
   TransactionFilter,
   TransactionRange,
 } from "../types/transaction.types.js";
-import { getBlockDate } from "../utils/blockTime.util.js";
+import { chain } from "../chains/index.js";
 import { BalanceService } from "./balance.service.js";
 import { TokenService } from "./token.service.js";
+import { normalizeAddress } from "../chains/address.js";
 
 export class BankingService {
   /**
@@ -57,7 +58,7 @@ export class BankingService {
     const [organization] = await db
       .select({ id: organizations.id })
       .from(organizations)
-      .where(eq(organizations.contractAddress, fromAddress.toLowerCase()))
+      .where(eq(organizations.contractAddress, normalizeAddress(fromAddress)))
       .limit(1);
 
     if (organization) {
@@ -67,16 +68,24 @@ export class BankingService {
     return { type: "send" };
   }
 
+  // A chain that stamps its transfers (Stellar) supplies the time. One that only
+  // gives a block number (evm) is asked, and a miss falls back to insert time.
+  private static async timeOf(data: TransactionData): Promise<Date | undefined> {
+    if (data.timestamp) return data.timestamp;
+    if (data.blockNumber === undefined) return undefined;
+    return (await chain()).blockTime?.(data.blockNumber);
+  }
+
   static async recordTransaction(data: TransactionData): Promise<Transaction> {
     const txHash = data.txHash.toLowerCase();
-    const fromAddress = data.fromAddress.toLowerCase();
-    const toAddress = data.toAddress.toLowerCase();
+    const fromAddress = normalizeAddress(data.fromAddress);
+    const toAddress = normalizeAddress(data.toAddress);
     const logIndex = data.logIndex;
 
     const [fromUser, toUser, blockDate, token] = await Promise.all([
       db.select({ id: users.id }).from(users).where(eq(users.walletAddress, fromAddress)).limit(1),
       db.select({ id: users.id }).from(users).where(eq(users.walletAddress, toAddress)).limit(1),
-      getBlockDate(data.blockNumber),
+      BankingService.timeOf(data),
       TokenService.getDefault(),
     ]);
 
@@ -165,7 +174,7 @@ export class BankingService {
    * rows they consider.
    */
   private static buildWhere(walletAddress: string, filters: TransactionFilter) {
-    const wallet = walletAddress.toLowerCase();
+    const wallet = normalizeAddress(walletAddress);
     const { type, category, endDate, status = "confirmed", range } = filters;
 
     const clauses = [
@@ -189,7 +198,7 @@ export class BankingService {
     filters: TransactionFilter = {}
   ) {
     const { page = 1, limit = 50 } = filters;
-    const wallet = walletAddress.toLowerCase();
+    const wallet = normalizeAddress(walletAddress);
     const where = this.buildWhere(wallet, filters);
 
     const [rows, [totals]] = await Promise.all([
@@ -219,7 +228,7 @@ export class BankingService {
       rows.map((r) => r.transaction.txHash)
     );
 
-    const escrow = ENV.CASHLINK_ADDRESS.toLowerCase();
+    const escrow = normalizeAddress(ENV.CASHLINK_ADDRESS);
 
     const formatted = rows.map(({ transaction, ...names }) => {
       const isOutgoing = transaction.fromAddress === wallet;
@@ -269,7 +278,7 @@ export class BankingService {
     walletAddress: string,
     filters: TransactionFilter = {}
   ) {
-    const wallet = walletAddress.toLowerCase();
+    const wallet = normalizeAddress(walletAddress);
     const { status = "confirmed" } = filters;
 
     const [result] = await db
@@ -313,7 +322,7 @@ export class BankingService {
     filters: TransactionFilter = {},
     bucket: ChartBucket = "month"
   ) {
-    const wallet = walletAddress.toLowerCase();
+    const wallet = normalizeAddress(walletAddress);
     const end = filters.endDate ?? new Date();
     const { decimals } = await TokenService.getDefault();
 

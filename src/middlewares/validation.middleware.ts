@@ -303,7 +303,7 @@ export const ValidationRules = {
   // that never happened or inflate one that did.
   recordTransaction: [
     body("txHash")
-      .matches(/^0x[0-9a-fA-F]{64}$/)
+      .custom(ValidationUtil.isValidTxHash)
       .withMessage("A valid 32-byte transaction hash is required"),
     body("description").optional().isString().isLength({ max: 500 }),
     body("memo").optional().isString().isLength({ max: 500 }),
@@ -430,7 +430,7 @@ export const ValidationRules = {
   recordSignerChangeExecution: [
     body("txHash")
       .isString()
-      .matches(/^0x[0-9a-fA-F]{64}$/)
+      .custom(ValidationUtil.isValidTxHash)
       .withMessage("Invalid transaction hash"),
   ],
 

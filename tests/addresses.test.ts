@@ -1,6 +1,6 @@
 import { after, describe, it } from "node:test";
 import assert from "node:assert/strict";
-import { Account, Keypair, MuxedAccount, StrKey } from "@stellar/stellar-base";
+import { Account, Keypair, MuxedAccount, StrKey } from "@stellar/stellar-sdk";
 import { ethers } from "ethers";
 import { server, sql } from "./helpers/harness.js";
 import {

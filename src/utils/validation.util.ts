@@ -1,10 +1,15 @@
-import { isValidAddress } from "../chains/address.js";
+import { isValidAddress, isValidTxHash } from "../chains/address.js";
 
 export class ValidationUtil {
   // One parameter on purpose: express-validator hands a custom validator a
   // second argument, and it must not land in the chain-kind slot.
   static isValidAddress(address: string): boolean {
     return isValidAddress(address);
+  }
+
+  // Same single parameter, for the same reason as isValidAddress.
+  static isValidTxHash(hash: string): boolean {
+    return isValidTxHash(hash);
   }
 
   static isValidEmail(email: string): boolean {

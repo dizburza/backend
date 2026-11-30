@@ -1,5 +1,7 @@
 import { ethers } from "ethers";
 import { provider, tokenContract } from "../config/blockchain.js";
+import { isValidTxHash, normalizeTxHash } from "../chains/address.js";
+import { chain } from "../chains/index.js";
 import { ENV } from "../config/environment.js";
 import { eq, inArray, lt } from "drizzle-orm";
 import { db } from "../db/client.js";
@@ -23,6 +25,10 @@ type TransferLog = {
   from: string;
   to: string;
   value: bigint;
+  // Present when the adapter already read the receipt, so none is fetched again.
+  timestamp?: Date;
+  fee?: string;
+  gasUsed?: string;
 };
 
 type ExtraMetadata = {
@@ -108,12 +114,14 @@ export class IndexerService {
     if (transfers.length === 0) return [];
 
     // One RPC call per distinct block rather than per log.
-    await primeBlockTimestamps(transfers.map((t) => t.blockNumber));
+    await primeBlockTimestamps(transfers.filter((t) => !t.timestamp).map((t) => t.blockNumber));
 
     const feesByTx = new Map<string, { fee?: string; gasUsed?: string }>();
 
     if (options.fetchReceipts) {
-      const uniqueHashes = Array.from(new Set(transfers.map((t) => t.txHash)));
+      const uniqueHashes = Array.from(
+        new Set(transfers.filter((t) => t.fee === undefined && t.gasUsed === undefined).map((t) => t.txHash))
+      );
 
       await Promise.all(
         uniqueHashes.map(async (hash) => {
@@ -165,8 +173,9 @@ export class IndexerService {
           toAddress: transfer.to,
           amount: transfer.value.toString(),
           blockNumber: transfer.blockNumber,
-          fee: feeInfo?.fee,
-          gasUsed: feeInfo?.gasUsed,
+          timestamp: transfer.timestamp,
+          fee: feeInfo?.fee ?? transfer.fee,
+          gasUsed: feeInfo?.gasUsed ?? transfer.gasUsed,
           organizationId,
           ...options.extra,
         })
@@ -212,14 +221,14 @@ export class IndexerService {
    * moment it mines, rather than the browser holding a blocking poll open.
    */
   static async watchTransaction(txHash: string, submittedBy: string) {
-    if (!/^0x[0-9a-fA-F]{64}$/.test(txHash)) return;
+    if (!isValidTxHash(txHash)) return;
 
     IndexerService.pendingHint = true;
 
     await db
       .insert(pendingTransactions)
       .values({
-        txHash: txHash.toLowerCase(),
+        txHash: normalizeTxHash(txHash),
         submittedBy: submittedBy.toLowerCase(),
         submittedAt: new Date(),
       })
@@ -278,15 +287,14 @@ export class IndexerService {
     txHash: string,
     extra?: ExtraMetadata
   ): Promise<Transaction[]> {
-    if (!/^0x[0-9a-fA-F]{64}$/.test(txHash)) return [];
+    if (!isValidTxHash(txHash)) return [];
 
-    const receipt = await provider.getTransactionReceipt(txHash);
-    if (!receipt || receipt.status !== 1) return [];
-
-    const transfers = IndexerService.parseTransferLogs(receipt.logs);
+    // The adapter reads the receipt once, so the fee comes with the transfers
+    // and nothing is fetched a second time.
+    const transfers = await (await chain()).resolveTransfers(txHash, ENV.PAYROLL_TOKEN_ADDRESS);
 
     return IndexerService.persistTransfers(transfers, {
-      fetchReceipts: true,
+      fetchReceipts: false,
       extra,
     });
   }

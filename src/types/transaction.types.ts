@@ -42,6 +42,8 @@ export interface TransactionData {
   batchName?: string;
   organizationId?: string;
   blockNumber?: number;
+  /** When the chain already supplied it. Otherwise looked up from `blockNumber`. */
+  timestamp?: Date;
   gasUsed?: string;
   fee?: string;
   status?: TransactionStatus;

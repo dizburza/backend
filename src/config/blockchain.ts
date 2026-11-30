@@ -1,7 +1,6 @@
 import { ethers } from "ethers";
 import { ENV } from "./environment.js";
 import { ERC20_ABI } from "./abi/erc20ABI.js";
-import { FACTORY_ABI } from "./abi/factoryABI.js";
 
 /**
  * The chain is pinned rather than detected.
@@ -21,14 +20,14 @@ export const provider = new ethers.JsonRpcProvider(ENV.RPC_URL, ENV.CHAIN_ID, {
  * Built from ENV so it exists before the database is reachable, which the
  * indexer needs for log decoding at boot. Anything that cares about decimals or
  * symbol goes through TokenService instead, since those come from the chain.
+ *
+ * Only the evm listener, the cursor indexer and CashLink use this. On any other
+ * chain the configured address is not an evm address, and ethers would try to
+ * resolve it as an ENS name and crash the process with an unhandled rejection,
+ * so a placeholder keeps the module loadable and nothing reaches it.
  */
 export const tokenContract = new ethers.Contract(
-  ENV.PAYROLL_TOKEN_ADDRESS,
+  ENV.CHAIN_KIND === "evm" ? ENV.PAYROLL_TOKEN_ADDRESS : ethers.ZeroAddress,
   ERC20_ABI,
-  provider
-);
-export const factoryContract = new ethers.Contract(
-  ENV.FACTORY_ADDRESS,
-  FACTORY_ABI,
   provider
 );

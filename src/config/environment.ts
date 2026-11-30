@@ -36,6 +36,11 @@ export const ENV = {
   // so it is read once and never inferred per request. Unset means evm.
   CHAIN_KIND: cleanEnvValue(process.env.CHAIN_KIND)?.toLowerCase() || "evm",
   RPC_URL: process.env.RPC_URL,
+  // Used when CHAIN_KIND is stellar. Soroban RPC, not Horizon: it is the only
+  // one that returns a transaction's contract events.
+  STELLAR_RPC_URL: cleanEnvValue(process.env.STELLAR_RPC_URL) || "https://soroban-testnet.stellar.org",
+  STELLAR_NETWORK_PASSPHRASE:
+    cleanEnvValue(process.env.STELLAR_NETWORK_PASSPHRASE) || "Test SDF Network ; September 2015",
   CHAIN_ID: Number.parseInt(process.env.CHAIN_ID || "84532", 10),
   // The ERC-20 salaries are paid in. Registered in the tokens table on first
   // boot, with symbol and decimals read off the contract. Swapping the payroll

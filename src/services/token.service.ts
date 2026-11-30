@@ -1,13 +1,13 @@
 import { ethers } from "ethers";
 import { and, eq } from "drizzle-orm";
-import { provider } from "../config/blockchain.js";
+import { chain } from "../chains/index.js";
 import { ENV } from "../config/environment.js";
-import { ERC20_ABI } from "../config/abi/erc20ABI.js";
 import { db } from "../db/client.js";
 import { tokens } from "../db/schema.js";
 import type { Token } from "../db/types.js";
 import { AppError } from "../middlewares/errorHandler.middleware.js";
 import logger from "../utils/logger.util.js";
+import { normalizeAddress } from "../chains/address.js";
 
 /**
  * The payroll token, resolved once and cached for the process lifetime.
@@ -20,11 +20,6 @@ import logger from "../utils/logger.util.js";
 export class TokenService {
   private static cached: Token | null = null;
   private static inflight: Promise<Token> | null = null;
-
-  /** Contract handle for a token, for balanceOf and Transfer log decoding. */
-  static contractFor(token: Token): ethers.Contract {
-    return new ethers.Contract(token.address, ERC20_ABI, provider);
-  }
 
   /**
    * The token this deployment pays in.
@@ -71,14 +66,8 @@ export class TokenService {
     tokenAddress: string,
     options: { makeDefault?: boolean; logoUrl?: string } = {}
   ): Promise<Token> {
-    const normalized = tokenAddress.toLowerCase();
-    const contract = new ethers.Contract(normalized, ERC20_ABI, provider);
-
-    const [decimals, symbol, name] = await Promise.all([
-      contract.decimals() as Promise<bigint>,
-      contract.symbol().catch(() => "UNKNOWN") as Promise<string>,
-      contract.name().catch(() => null) as Promise<string | null>,
-    ]);
+    const normalized = normalizeAddress(tokenAddress);
+    const { decimals, symbol, name } = await (await chain()).getTokenInfo(normalized);
 
     return db.transaction(async (tx) => {
       if (options.makeDefault) {
@@ -93,7 +82,7 @@ export class TokenService {
         address: normalized,
         symbol,
         name,
-        decimals: Number(decimals),
+        decimals,
         logoUrl: options.logoUrl ?? ENV.PAYROLL_TOKEN_LOGO_URL ?? null,
         isDefault: options.makeDefault ?? false,
         isActive: true,
