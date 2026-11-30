@@ -1,7 +1,7 @@
 import { after, afterEach, describe, it } from "node:test";
 import assert from "node:assert/strict";
 import { ethers } from "ethers";
-import { organization, server, sql } from "./helpers/harness.js";
+import { anon, organization, server, sql, user } from "./helpers/harness.js";
 import { useChain, type ChainAdapter } from "../src/chains/index.js";
 import { PayrollService } from "../src/services/payroll.service.js";
 
@@ -76,5 +76,18 @@ describe("who cannot be paid yet", () => {
     useChain(plain);
 
     assert.deepEqual(await PayrollService.recipientsNotReady(org.id, [owner]), []);
+  });
+
+  it("tells a signed-in account whether it can receive the token, and no one else", async () => {
+    assert.equal((await anon("/token/setup")).status, 401);
+
+    const person = await user("Setup");
+    useChain(adapter([person.address.toLowerCase()]));
+    const blocked = await person.call("/token/setup");
+    assert.equal(blocked.status, 200);
+    assert.equal(blocked.body.data.ready, false);
+
+    useChain(adapter([]));
+    assert.equal((await person.call("/token/setup")).body.data.ready, true);
   });
 });

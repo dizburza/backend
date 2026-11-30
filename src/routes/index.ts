@@ -13,6 +13,8 @@ import webhookRoutes from "./webhooks.routes.js";
 import balanceRoutes from "./realtime.routes.js";
 import eventRoutes from "./events.routes.js";
 import { TokenService } from "../services/token.service.js";
+import { authenticate } from "../middlewares/auth.middleware.js";
+import { chain } from "../chains/index.js";
 
 const router = Router();
 
@@ -34,6 +36,23 @@ router.get("/token", async (_req, res, next) => {
         chainId: token.chainId,
       },
     });
+  } catch (error) {
+    next(error);
+  }
+});
+
+/**
+ * Whether the signed-in account can receive the payroll token yet. On Stellar
+ * that needs a trustline the account adds itself. Always true where it does not.
+ */
+router.get("/token/setup", authenticate, async (req, res, next) => {
+  try {
+    const adapter = await chain();
+    const token = await TokenService.getDefault();
+    const ready = adapter.canReceive
+      ? await adapter.canReceive(req.walletAddress as string, token.address)
+      : true;
+    res.json({ success: true, data: { ready } });
   } catch (error) {
     next(error);
   }
