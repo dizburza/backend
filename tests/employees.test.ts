@@ -2,6 +2,8 @@ import { after, describe, it } from "node:test";
 import assert from "node:assert/strict";
 import { ethers } from "ethers";
 import { organization, server, sql } from "./helpers/harness.js";
+import { Keypair } from "@stellar/stellar-sdk";
+import { ENV } from "../src/config/environment.js";
 import { PayrollService } from "../src/services/payroll.service.js";
 import { EmployeeInviteService } from "../src/services/employee-invite.service.js";
 
@@ -117,5 +119,29 @@ describe("adding staff with a known wallet", () => {
     assert.equal(overview.batches.length, 1);
     assert.equal(overview.stats.pending, 1);
     assert.equal(overview.organization.slug, org.slug);
+  });
+
+  it("counts the creator's approval on Stellar, so a quorum of one is already met", async () => {
+    const env = ENV as { CHAIN_KIND: string };
+    const before = env.CHAIN_KIND;
+    env.CHAIN_KIND = "stellar";
+    try {
+      const owner = Keypair.random().publicKey();
+      const org = await organization({ owner, quorum: 1 });
+      const wallet = Keypair.random().publicKey();
+
+      const batch = await PayrollService.recordBatchCreation({
+        batchName: `auto-${Date.now()}`,
+        organizationId: org.id,
+        organizationAddress: org.treasury,
+        creatorAddress: owner,
+        recipients: [{ walletAddress: wallet, amount: "1000", employeeName: "Test Staff7" }],
+      });
+
+      assert.equal(batch.approvalCount, 1);
+      assert.equal(batch.status, "approved");
+    } finally {
+      env.CHAIN_KIND = before;
+    }
   });
 });

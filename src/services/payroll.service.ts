@@ -40,7 +40,7 @@ import {
   CreateBatchInput,
   AddEmployeeData,
 } from "../types/payroll.types.js";
-import { normalizeAddress } from "../chains/address.js";
+import { activeChainKind, normalizeAddress } from "../chains/address.js";
 
 export class PayrollService {
   private static getDisplayUsername(username?: string): string | undefined {
@@ -818,10 +818,41 @@ export class PayrollService {
         }))
       );
 
+      // The Soroban contract counts the creator's approval when the batch is
+      // made, so the record starts with it. The EVM contract starts at zero.
+      if (activeChainKind() === "stellar") {
+        const creator = normalizeAddress(data.creatorAddress);
+        const [member] = await tx
+          .select({ name: organizationMembers.name })
+          .from(organizationMembers)
+          .where(
+            and(
+              eq(organizationMembers.organizationId, data.organizationId),
+              eq(organizationMembers.address, creator),
+              eq(organizationMembers.isActive, true)
+            )
+          )
+          .limit(1);
+
+        await tx
+          .insert(batchPayrollApprovals)
+          .values({ batchId: batch.id, signerAddress: creator, signerName: member?.name ?? creator })
+          .onConflictDoNothing();
+      }
+
       if (data.proposalId) {
         await PayrollService.linkSettledProposal(tx, data.proposalId, batch);
       }
     });
+
+    if (activeChainKind() === "stellar") {
+      const [created] = await db
+        .select({ id: batchPayrolls.id })
+        .from(batchPayrolls)
+        .where(eq(batchPayrolls.batchName, data.batchName))
+        .limit(1);
+      if (created) await this.syncBatchStatus(created.id);
+    }
 
     return (await this.getBatchByName(data.batchName))!;
   }
