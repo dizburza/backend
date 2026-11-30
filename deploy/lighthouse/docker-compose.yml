@@ -1,6 +1,6 @@
 # Dizburza's API on the shared Lighthouse box, with its own Postgres.
-#   cd /opt/dizburza && docker compose pull && docker compose up -d
-# The image is built by GitHub Actions, so the box needs this file and a .env, not the source.
+#   cd /opt/dizburza/deploy/lighthouse && docker compose up -d --build
+# Built on the box from a clone of this repository, as for the other apps there.
 # The port is published on localhost only. The public way in is Caddy, over the plague_default network.
 name: dizburza
 services:
@@ -22,7 +22,10 @@ services:
     restart: unless-stopped
 
   api:
-    image: ghcr.io/dizburza/backend:${API_TAG:-main}
+    build:
+      context: ../..
+      dockerfile: Dockerfile
+    image: dizburza-api
     # Pending migrations first, so a new image never meets an old schema.
     command: ["sh", "-c", "node dist/db/migrate.js && node dist/server.js"]
     depends_on:
