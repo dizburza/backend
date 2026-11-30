@@ -6,6 +6,7 @@ import { server, sql } from "./helpers/harness.js";
 import {
   ADDRESS_MAX_LENGTH,
   isValidAddress,
+  isValidSignatureFormat,
   normalizeAddress,
   sameAddress,
 } from "../src/chains/address.js";
@@ -136,5 +137,22 @@ describe("the schema", () => {
       where table_schema = 'public' and table_name = 'users' and column_name = 'wallet_address'
     `;
     assert.equal(Number(col.len), ADDRESS_MAX_LENGTH);
+  });
+});
+
+describe("sign-in signature format", () => {
+  const ed25519 = Buffer.alloc(64, 7).toString("base64");
+
+  it("takes a base64 Ed25519 signature on Stellar and refuses hex", () => {
+    assert.equal(isValidSignatureFormat(ed25519, "stellar"), true);
+    assert.equal(isValidSignatureFormat("0x" + "ab".repeat(65), "stellar"), false);
+    assert.equal(isValidSignatureFormat(ed25519.slice(0, 80), "stellar"), false);
+    assert.equal(isValidSignatureFormat(undefined, "stellar"), false);
+  });
+
+  it("keeps hex on evm, including a long wrapped smart account signature", () => {
+    assert.equal(isValidSignatureFormat("0x" + "ab".repeat(65), "evm"), true);
+    assert.equal(isValidSignatureFormat("0x" + "ab".repeat(500), "evm"), true);
+    assert.equal(isValidSignatureFormat(ed25519, "evm"), false);
   });
 });

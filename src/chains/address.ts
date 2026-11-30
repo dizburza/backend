@@ -62,6 +62,16 @@ export function isValidTxHash(hash: string, kind: ChainKind = activeChainKind())
   return kind === "stellar" ? /^[0-9a-fA-F]{64}$/.test(hash) : /^0x[0-9a-fA-F]{64}$/.test(hash);
 }
 
+/**
+ * The shape of a sign-in signature, checked before anything is verified. A
+ * wallet on evm gives hex, which may be long when a smart account wraps it. An
+ * Ed25519 signature is 64 bytes, which is 88 characters of base64.
+ */
+export function isValidSignatureFormat(signature: unknown, kind: ChainKind = activeChainKind()): boolean {
+  if (typeof signature !== "string") return false;
+  return kind === "stellar" ? /^[A-Za-z0-9+/]{86}==$/.test(signature) : /^0x[0-9a-fA-F]+$/.test(signature);
+}
+
 /** Hex is stored lowercase on both chains. */
 export function normalizeTxHash(hash: string): string {
   return hash.toLowerCase();

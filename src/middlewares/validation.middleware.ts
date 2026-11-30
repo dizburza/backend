@@ -62,7 +62,7 @@ export const ValidationRules = {
       .custom(ValidationUtil.isValidAddress)
       .withMessage("Invalid wallet address"),
     body("signature")
-      .matches(/^0x[0-9a-fA-F]+$/)
+      .custom(ValidationUtil.isValidSignature)
       .withMessage("A wallet signature is required"),
     body("username")
       .trim()
@@ -293,7 +293,7 @@ export const ValidationRules = {
       .custom(ValidationUtil.isValidAddress)
       .withMessage("Invalid wallet address"),
     body("signature")
-      .matches(/^0x[0-9a-fA-F]+$/)
+      .custom(ValidationUtil.isValidSignature)
       .withMessage("A wallet signature is required"),
   ],
 
