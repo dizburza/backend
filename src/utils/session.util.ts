@@ -1,5 +1,6 @@
 import { Response } from "express";
 import { ENV } from "../config/environment.js";
+import { normalizeAddress } from "../chains/address.js";
 
 /** The credential. httpOnly, so page scripts cannot read or exfiltrate it. */
 export const SESSION_COOKIE = "dz_session";
@@ -61,7 +62,7 @@ export const setSessionCookies = (
   });
 
   res.cookie(SESSION_HINT_COOKIE, JSON.stringify({
-    walletAddress: walletAddress.toLowerCase(),
+    walletAddress: normalizeAddress(walletAddress),
     expiresAt: Date.now() + maxAge,
   }), {
     httpOnly: false,

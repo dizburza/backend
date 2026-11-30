@@ -40,6 +40,7 @@ import {
   CreateBatchInput,
   AddEmployeeData,
 } from "../types/payroll.types.js";
+import { normalizeAddress } from "../chains/address.js";
 
 export class PayrollService {
   private static getDisplayUsername(username?: string): string | undefined {
@@ -77,7 +78,7 @@ export class PayrollService {
     const [existingByWallet] = await db
       .select()
       .from(users)
-      .where(and(eq(users.walletAddress, rawWallet.toLowerCase()), eq(users.isActive, true)))
+      .where(and(eq(users.walletAddress, normalizeAddress(rawWallet)), eq(users.isActive, true)))
       .limit(1);
 
     if (existingByWallet) {
@@ -91,7 +92,7 @@ export class PayrollService {
         username: generatedUsername,
         surname: data.surname,
         firstname: data.firstname,
-        walletAddress: rawWallet.toLowerCase(),
+        walletAddress: normalizeAddress(rawWallet),
         fullName: `${data.firstname} ${data.surname}`,
       })
       .returning();
@@ -155,7 +156,7 @@ export class PayrollService {
       .from(organizations)
       .where(
         and(
-          eq(organizations.contractAddress, data.contractAddress.toLowerCase()),
+          eq(organizations.contractAddress, normalizeAddress(data.contractAddress)),
           eq(organizations.isActive, true)
         )
       )
@@ -179,7 +180,7 @@ export class PayrollService {
     const [creator] = await db
       .select({ surname: users.surname, firstname: users.firstname })
       .from(users)
-      .where(eq(users.walletAddress, data.creatorAddress.toLowerCase()))
+      .where(eq(users.walletAddress, normalizeAddress(data.creatorAddress)))
       .limit(1);
 
     if (!creator?.surname || !creator?.firstname) {
@@ -218,9 +219,9 @@ export class PayrollService {
         .values({
           name: data.name,
           slug,
-          contractAddress: data.contractAddress.toLowerCase(),
+          contractAddress: normalizeAddress(data.contractAddress),
           organizationHash,
-          creatorAddress: data.creatorAddress.toLowerCase(),
+          creatorAddress: normalizeAddress(data.creatorAddress),
           businessEmail: data.businessEmail,
           registrationNumber,
           taxIdentificationNumber,
@@ -238,14 +239,14 @@ export class PayrollService {
         })
         .returning();
 
-      const creatorAddress = data.creatorAddress.toLowerCase();
+      const creatorAddress = normalizeAddress(data.creatorAddress);
 
       // The creator is the owner, everyone else named here is a plain signer.
       // Signing elsewhere is not a reason to reject anyone: one address can be
       // a signer of any number of organizations, on chain and here.
       const byAddress = new Map<string, { name: string; role: "owner" | "signer" }>();
       for (const signer of data.signers) {
-        const signerAddress = signer.address.toLowerCase();
+        const signerAddress = normalizeAddress(signer.address);
         byAddress.set(signerAddress, {
           name: signer.name,
           role: signerAddress === creatorAddress ? "owner" : "signer",
@@ -468,7 +469,7 @@ export class PayrollService {
       action: "ADD",
       performedByUserId: performedBy?.userId,
       performedByUsername: performedBy?.username,
-      performedByWalletAddress: performedBy?.walletAddress?.toLowerCase(),
+      performedByWalletAddress: normalizeAddress(performedBy?.walletAddress),
       changes: {
         jobRole: data.jobRole,
         salary: data.salary,
@@ -517,7 +518,7 @@ export class PayrollService {
       action: "UPDATE",
       performedByUserId: performedBy?.userId,
       performedByUsername: performedBy?.username,
-      performedByWalletAddress: performedBy?.walletAddress?.toLowerCase(),
+      performedByWalletAddress: normalizeAddress(performedBy?.walletAddress),
       changes: updates,
     });
 
@@ -600,7 +601,7 @@ export class PayrollService {
       action: "REMOVE",
       performedByUserId: performedBy?.userId,
       performedByUsername: performedBy?.username,
-      performedByWalletAddress: performedBy?.walletAddress?.toLowerCase(),
+      performedByWalletAddress: normalizeAddress(performedBy?.walletAddress),
     });
 
     return { ...user, membership: removed };
@@ -632,7 +633,7 @@ export class PayrollService {
       action: "ADD",
       performedByUserId: performedBy?.userId,
       performedByUsername: performedBy?.username,
-      performedByWalletAddress: performedBy?.walletAddress?.toLowerCase(),
+      performedByWalletAddress: normalizeAddress(performedBy?.walletAddress),
     });
 
     return { ...user, membership: restored };
@@ -784,8 +785,8 @@ export class PayrollService {
         .values({
           batchName: data.batchName,
           organizationId: data.organizationId,
-          organizationAddress: data.organizationAddress.toLowerCase(),
-          creatorAddress: data.creatorAddress.toLowerCase(),
+          organizationAddress: normalizeAddress(data.organizationAddress),
+          creatorAddress: normalizeAddress(data.creatorAddress),
           totalAmount,
           quorumRequired: organization.quorum,
           submittedAt,
@@ -798,7 +799,7 @@ export class PayrollService {
         data.recipients.map((r) => ({
           batchId: batch.id,
           userId: r.userId,
-          walletAddress: r.walletAddress.toLowerCase(),
+          walletAddress: normalizeAddress(r.walletAddress),
           amount: r.amount,
           employeeName: r.employeeName,
           kind: r.kind ?? "employee",
@@ -936,7 +937,7 @@ export class PayrollService {
       .insert(batchPayrollApprovals)
       .values({
         batchId: batch.id,
-        signerAddress: signerAddress.toLowerCase(),
+        signerAddress: normalizeAddress(signerAddress),
         signerName,
       })
       .onConflictDoNothing()
@@ -965,7 +966,7 @@ export class PayrollService {
       .where(
         and(
           eq(batchPayrollApprovals.batchId, batch.id),
-          eq(batchPayrollApprovals.signerAddress, signerAddress.toLowerCase())
+          eq(batchPayrollApprovals.signerAddress, normalizeAddress(signerAddress))
         )
       )
       .returning({ id: batchPayrollApprovals.id });
@@ -991,7 +992,7 @@ export class PayrollService {
       .set({
         status: "executed",
         executedAt,
-        executedBy: executorAddress.toLowerCase(),
+        executedBy: normalizeAddress(executorAddress),
         txHash,
         updatedAt: executedAt,
       })

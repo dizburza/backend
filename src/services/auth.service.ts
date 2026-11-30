@@ -11,6 +11,7 @@ import { UserRegistrationData, LoginData } from "../types/user.types.js";
 import { MembershipService } from "./membership.service.js";
 import { isUniqueViolation } from "../utils/pgError.util.js";
 import logger from "../utils/logger.util.js";
+import { normalizeAddress } from "../chains/address.js";
 
 /**
  * What the caller is right now, derived from memberships on every check rather
@@ -48,7 +49,7 @@ export class AuthService {
     walletAddress: string,
     signature: string
   ): Promise<void> {
-    const address = walletAddress.toLowerCase();
+    const address = normalizeAddress(walletAddress);
 
     // Deleting on read makes the challenge single-use even under concurrent
     // attempts: only one caller can get the row back.
@@ -90,7 +91,7 @@ export class AuthService {
     const [existing] = await db
       .select({ id: users.id })
       .from(users)
-      .where(eq(users.walletAddress, data.walletAddress.toLowerCase()))
+      .where(eq(users.walletAddress, normalizeAddress(data.walletAddress)))
       .limit(1);
 
     if (existing) {
@@ -126,7 +127,7 @@ export class AuthService {
     const [user] = await db
       .insert(users)
       .values({
-        walletAddress: data.walletAddress.toLowerCase(),
+        walletAddress: normalizeAddress(data.walletAddress),
         username,
         surname: data.surname,
         firstname: data.firstname,
@@ -224,7 +225,7 @@ export class AuthService {
     organization?: Organization | OrganizationWithSigners | null;
     memberships: SessionMembership[];
   }> {
-    const walletAddress = data.walletAddress.toLowerCase();
+    const walletAddress = normalizeAddress(data.walletAddress);
 
     // Started together because the lookup is a read and decides nothing on its
     // own: the challenge below is still what has to pass before a single write
@@ -387,7 +388,7 @@ export class AuthService {
     const [user] = await db
       .select({ id: users.id })
       .from(users)
-      .where(eq(users.walletAddress, walletAddress.toLowerCase()))
+      .where(eq(users.walletAddress, normalizeAddress(walletAddress)))
       .limit(1);
 
     return { isRegistered: Boolean(user) };
@@ -449,7 +450,7 @@ export class AuthService {
    * Get authentication message
    */
   static async getAuthMessage(walletAddress: string): Promise<string> {
-    const address = walletAddress.toLowerCase();
+    const address = normalizeAddress(walletAddress);
     const nonce = this.generateNonce();
     const issuedAt = new Date();
 

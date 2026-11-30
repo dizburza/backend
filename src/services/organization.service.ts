@@ -3,6 +3,7 @@ import { db } from "../db/client.js";
 import { organizations } from "../db/schema.js";
 import type { Organization, OrganizationMember } from "../db/types.js";
 import { MembershipService } from "./membership.service.js";
+import { normalizeAddress } from "../chains/address.js";
 
 export type OrganizationEmployee = {
   id: string | null;
@@ -86,7 +87,7 @@ export class OrganizationService {
       .from(organizations)
       .where(
         and(
-          eq(organizations.creatorAddress, address.toLowerCase()),
+          eq(organizations.creatorAddress, normalizeAddress(address)),
           eq(organizations.isActive, true)
         )
       )
@@ -99,7 +100,7 @@ export class OrganizationService {
     const [row] = await db
       .select()
       .from(organizations)
-      .where(eq(organizations.contractAddress, address.toLowerCase()))
+      .where(eq(organizations.contractAddress, normalizeAddress(address)))
       .limit(1);
 
     return row ?? null;

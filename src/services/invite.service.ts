@@ -7,6 +7,7 @@ import { organizationInvites, organizationMembers, organizations } from "../db/s
 import { AppError } from "../middlewares/errorHandler.middleware.js";
 import { isUniqueViolation } from "../utils/pgError.util.js";
 import logger from "../utils/logger.util.js";
+import { normalizeAddress } from "../chains/address.js";
 
 /**
  * The link an organization sends so the staff it has already entered can attach
@@ -50,7 +51,7 @@ export class InviteService {
         .values({
           organizationId,
           token: this.generateToken(),
-          createdBy: createdBy.toLowerCase(),
+          createdBy: normalizeAddress(createdBy),
         })
         .returning();
 
@@ -209,7 +210,7 @@ export class InviteService {
       await db
         .update(organizationMembers)
         .set({
-          address: walletAddress.toLowerCase(),
+          address: normalizeAddress(walletAddress),
           userId,
           status: "joined",
           // HR typed this off a spreadsheet before the person existed here.

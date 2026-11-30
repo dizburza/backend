@@ -2,6 +2,7 @@ import { Request, Response, NextFunction } from "express";
 import { eq } from "drizzle-orm";
 import { db } from "../db/client.js";
 import { batchPayrolls, payrollTaxLines } from "../db/schema.js";
+import { normalizeAddress } from "../chains/address.js";
 import { MembershipService } from "../services/membership.service.js";
 import { ApiResponse } from "../utils/response.util.js";
 
@@ -66,7 +67,7 @@ export const requireAddressAccess = async (
     return;
   }
 
-  const requested = firstParam(req.params.address)?.toLowerCase();
+  const requested = normalizeAddress(firstParam(req.params.address));
 
   if (!requested) {
     ApiResponse.error(res, "Address not identified", 400);

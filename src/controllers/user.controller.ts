@@ -1,5 +1,6 @@
 import { Request, Response } from "express";
 import { and, eq, inArray } from "drizzle-orm";
+import { normalizeAddress } from "../chains/address.js";
 import { db } from "../db/client.js";
 import { users } from "../db/schema.js";
 import { ApiResponse } from "../utils/response.util.js";
@@ -88,7 +89,7 @@ export class UserController {
 
   static readonly searchByAddress = asyncHandler(
     async (req: Request, res: Response) => {
-      const normalizedAddress = firstParam(req.params.address).trim().toLowerCase();
+      const normalizedAddress = normalizeAddress(firstParam(req.params.address).trim());
 
       const [user] = await db
         .select(lookupColumns)

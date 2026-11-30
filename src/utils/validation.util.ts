@@ -1,8 +1,10 @@
-import { ethers } from "ethers";
+import { isValidAddress } from "../chains/address.js";
 
 export class ValidationUtil {
+  // One parameter on purpose: express-validator hands a custom validator a
+  // second argument, and it must not land in the chain-kind slot.
   static isValidAddress(address: string): boolean {
-    return ethers.isAddress(address);
+    return isValidAddress(address);
   }
 
   static isValidEmail(email: string): boolean {

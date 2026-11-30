@@ -1,4 +1,5 @@
 import { Request, Response } from "express";
+import { normalizeAddress } from "../chains/address.js";
 import { asyncHandler, AppError } from "../middlewares/errorHandler.middleware.js";
 import { ApiResponse } from "../utils/response.util.js";
 import { BalanceService } from "../services/balance.service.js";
@@ -62,7 +63,7 @@ export class RealtimeController {
 
     const requested = (firstParam(req.query.addresses) ?? "")
       .split(",")
-      .map((a) => a.trim().toLowerCase())
+      .map((a) => normalizeAddress(a.trim()))
       .filter((a) => ValidationUtil.isValidAddress(a));
 
     // Same rule as the REST reads, so a client cannot watch an address it is

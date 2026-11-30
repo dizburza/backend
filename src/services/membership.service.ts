@@ -4,6 +4,7 @@ import { organizationMembers, organizations, users } from "../db/schema.js";
 import type { MembershipRole, OrganizationMember } from "../db/types.js";
 import { AppError } from "../middlewares/errorHandler.middleware.js";
 import { isUniqueViolation } from "../utils/pgError.util.js";
+import { normalizeAddress } from "../chains/address.js";
 
 export type MembershipWithOrganization = OrganizationMember & {
   organizationSlug: string;
@@ -49,7 +50,7 @@ export class MembershipService {
       .innerJoin(organizations, eq(organizations.id, organizationMembers.organizationId))
       .where(
         and(
-          eq(organizationMembers.address, walletAddress.toLowerCase()),
+          eq(organizationMembers.address, normalizeAddress(walletAddress)),
           eq(organizationMembers.isActive, true),
           eq(organizations.isActive, true)
         )
@@ -67,7 +68,7 @@ export class MembershipService {
       .innerJoin(organizations, eq(organizations.id, organizationMembers.organizationId))
       .where(
         and(
-          eq(organizationMembers.address, walletAddress.toLowerCase()),
+          eq(organizationMembers.address, normalizeAddress(walletAddress)),
           eq(organizationMembers.role, "employee"),
           eq(organizationMembers.isActive, true),
           eq(organizations.isActive, true)
@@ -86,7 +87,7 @@ export class MembershipService {
       .innerJoin(organizations, eq(organizations.id, organizationMembers.organizationId))
       .where(
         and(
-          eq(organizationMembers.address, walletAddress.toLowerCase()),
+          eq(organizationMembers.address, normalizeAddress(walletAddress)),
           inArray(organizationMembers.role, ["owner", "signer"]),
           eq(organizationMembers.isActive, true),
           eq(organizations.isActive, true)
@@ -104,7 +105,7 @@ export class MembershipService {
    * on each line.
    */
   static async readableAddresses(walletAddress: string): Promise<Set<string>> {
-    const self = walletAddress.toLowerCase();
+    const self = normalizeAddress(walletAddress);
 
     const rows = await db
       .select({ contractAddress: organizations.contractAddress })
@@ -119,7 +120,7 @@ export class MembershipService {
         )
       );
 
-    return new Set([self, ...rows.map((r) => r.contractAddress.toLowerCase())]);
+    return new Set([self, ...rows.map((r) => normalizeAddress(r.contractAddress))]);
   }
 
   static async isSignerOf(organizationId: string, walletAddress: string): Promise<boolean> {
@@ -129,7 +130,7 @@ export class MembershipService {
       .where(
         and(
           eq(organizationMembers.organizationId, organizationId),
-          eq(organizationMembers.address, walletAddress.toLowerCase()),
+          eq(organizationMembers.address, normalizeAddress(walletAddress)),
           inArray(organizationMembers.role, ["owner", "signer"]),
           eq(organizationMembers.isActive, true)
         )
@@ -185,7 +186,7 @@ export class MembershipService {
     },
     tx: Pick<typeof db, "insert"> = db
   ): Promise<OrganizationMember> {
-    const address = values.address.toLowerCase();
+    const address = normalizeAddress(values.address);
 
     try {
       const [row] = await tx
@@ -248,7 +249,7 @@ export class MembershipService {
 
     await tx
       .insert(organizationMembers)
-      .values(values.map((v) => ({ ...v, address: v.address.toLowerCase() })));
+      .values(values.map((v) => ({ ...v, address: normalizeAddress(v.address) })));
   }
 
   /** Employment terms, which live on the membership rather than the person. */
@@ -282,7 +283,7 @@ export class MembershipService {
       .where(
         and(
           eq(organizationMembers.organizationId, organizationId),
-          eq(organizationMembers.address, walletAddress.toLowerCase()),
+          eq(organizationMembers.address, normalizeAddress(walletAddress)),
           eq(organizationMembers.role, role),
           eq(organizationMembers.isActive, true)
         )
@@ -311,7 +312,7 @@ export class MembershipService {
       .where(
         and(
           eq(organizationMembers.organizationId, organizationId),
-          eq(organizationMembers.address, walletAddress.toLowerCase()),
+          eq(organizationMembers.address, normalizeAddress(walletAddress)),
           eq(organizationMembers.role, role),
           eq(organizationMembers.isActive, false)
         )
@@ -331,7 +332,7 @@ export class MembershipService {
    * list" instead of the truth, that the row exists and is already theirs.
    */
   static async linkUser(userId: string, walletAddress: string, email?: string | null): Promise<void> {
-    const address = walletAddress.toLowerCase();
+    const address = normalizeAddress(walletAddress);
 
     await db
       .update(organizationMembers)

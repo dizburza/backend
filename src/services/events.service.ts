@@ -2,6 +2,7 @@ import { Response } from "express";
 import { Redis } from "ioredis";
 import { ENV } from "../config/environment.js";
 import logger from "../utils/logger.util.js";
+import { normalizeAddress } from "../chains/address.js";
 
 export type DizburzaEvent =
   | { type: "transaction"; address: string; txHash: string; direction: "sent" | "received" }
@@ -107,7 +108,7 @@ class EventHub {
     }
 
     const id = `${Date.now()}-${Math.random().toString(16).slice(2)}`;
-    const normalized = new Set(addresses.map((a) => a.toLowerCase()));
+    const normalized = new Set(addresses.map((a) => normalizeAddress(a)));
 
     this.subscribers.set(id, { id, addresses: normalized, res, ip });
     this.connectionsByIp.set(ip, this.countForIp(ip) + 1);
@@ -147,7 +148,7 @@ class EventHub {
 
   /** Write an event to the subscribers held by this instance. */
   private deliver(event: DizburzaEvent) {
-    const target = event.address.toLowerCase();
+    const target = normalizeAddress(event.address);
 
     for (const subscriber of this.subscribers.values()) {
       if (!subscriber.addresses.has(target)) continue;

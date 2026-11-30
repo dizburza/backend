@@ -120,6 +120,13 @@
       "when": 1790375806803,
       "tag": "0016_flashy_bloodstorm",
       "breakpoints": true
+    },
+    {
+      "idx": 17,
+      "version": "7",
+      "when": 1796040386085,
+      "tag": "0017_widen_address_columns",
+      "breakpoints": true
     }
   ]
 }

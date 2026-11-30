@@ -1,6 +1,7 @@
 import PDFDocument from "pdfkit";
 import { and, desc, eq, gte, lt } from "drizzle-orm";
 import { ethers } from "ethers";
+import { sameAddress } from "../chains/address.js";
 import { db } from "../db/client.js";
 import {
   batchPayrolls,
@@ -63,7 +64,7 @@ export class TaxDocumentService {
     caller: { userId: string; walletAddress: string }
   ): Promise<void> {
     if (line.userId && line.userId === caller.userId) return;
-    if (line.walletAddress.toLowerCase() === caller.walletAddress.toLowerCase()) return;
+    if (sameAddress(line.walletAddress, caller.walletAddress)) return;
 
     if (await MembershipService.isSignerOf(line.organizationId, caller.walletAddress)) {
       return;

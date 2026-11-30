@@ -18,6 +18,7 @@ import type {
 } from "../db/types.js";
 import { AppError } from "../middlewares/errorHandler.middleware.js";
 import { TokenService } from "./token.service.js";
+import { normalizeAddress } from "../chains/address.js";
 
 /**
  * Percentages are stored with three decimal places. Scaling by 100_000 lets a
@@ -333,7 +334,7 @@ export class TaxService {
         and(
           eq(batchPayrollRecipients.batchId, batchId),
           eq(batchPayrollRecipients.kind, "tax_authority"),
-          eq(batchPayrollRecipients.walletAddress, authority.walletAddress.toLowerCase())
+          eq(batchPayrollRecipients.walletAddress, normalizeAddress(authority.walletAddress))
         )
       )
       .limit(1);
@@ -351,7 +352,7 @@ export class TaxService {
         batchId,
         organizationId: batch.organizationId,
         userId: recipient.userId ?? null,
-        walletAddress: recipient.walletAddress.toLowerCase(),
+        walletAddress: normalizeAddress(recipient.walletAddress),
         grossMinor: computation.grossMinor,
         taxMinor: computation.taxMinor,
         netMinor: computation.netMinor,
@@ -446,7 +447,7 @@ export class TaxService {
       );
     }
 
-    const wanted = new Set(addresses.map((a) => a.toLowerCase()));
+    const wanted = new Set(addresses.map((a) => normalizeAddress(a)));
     const members = await db
       .select({
         address: organizationMembers.address,
@@ -466,7 +467,7 @@ export class TaxService {
 
     const lines = [];
     for (const member of members) {
-      if (!member.address || !wanted.has(member.address.toLowerCase())) continue;
+      if (!member.address || !wanted.has(normalizeAddress(member.address))) continue;
       if (member.salary === null) continue;
 
       const computation = await TaxService.computeForEmployee({
@@ -539,7 +540,7 @@ export class TaxService {
     ]);
 
     const nameByAddress = new Map(
-      recipients.map((r) => [r.walletAddress.toLowerCase(), r.employeeName])
+      recipients.map((r) => [normalizeAddress(r.walletAddress), r.employeeName])
     );
 
     return Promise.all(
@@ -548,7 +549,7 @@ export class TaxService {
         grossFormatted: await TokenService.format(line.grossMinor),
         taxFormatted: await TokenService.format(line.taxMinor),
         netFormatted: await TokenService.format(line.netMinor),
-        employeeName: nameByAddress.get(line.walletAddress.toLowerCase()) ?? line.walletAddress,
+        employeeName: nameByAddress.get(normalizeAddress(line.walletAddress)) ?? line.walletAddress,
       }))
     );
   }

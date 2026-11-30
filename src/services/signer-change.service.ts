@@ -4,6 +4,7 @@ import { organizations, signerChangeApprovals, signerChangeProposals } from "../
 import type { SignerChangeApproval, SignerChangeProposal } from "../db/types.js";
 import { AppError } from "../middlewares/errorHandler.middleware.js";
 import { MembershipService } from "./membership.service.js";
+import { normalizeAddress } from "../chains/address.js";
 
 export type SignerChangeDetail = SignerChangeProposal & {
   approvals: SignerChangeApproval[];
@@ -70,12 +71,12 @@ export class SignerChangeService {
         .values({
           proposalId: data.proposalId,
           organizationId: data.organizationId,
-          organizationAddress: data.organizationAddress.toLowerCase(),
-          subjectAddress: data.subjectAddress.toLowerCase(),
+          organizationAddress: normalizeAddress(data.organizationAddress),
+          subjectAddress: normalizeAddress(data.subjectAddress),
           subjectName: data.subjectName,
           isRemoval: data.isRemoval,
           signerEpoch: data.signerEpoch,
-          createdByAddress: data.createdByAddress.toLowerCase(),
+          createdByAddress: normalizeAddress(data.createdByAddress),
           quorumRequired: organization.quorum,
           submittedAt,
           expiresAt,
@@ -87,7 +88,7 @@ export class SignerChangeService {
       // proposal exists, so the ledger starts at the same count rather than 0.
       await tx.insert(signerChangeApprovals).values({
         signerChangeId: row.id,
-        signerAddress: data.createdByAddress.toLowerCase(),
+        signerAddress: normalizeAddress(data.createdByAddress),
         signerName: data.createdByName,
       });
     });
@@ -106,7 +107,7 @@ export class SignerChangeService {
       .insert(signerChangeApprovals)
       .values({
         signerChangeId: proposal.id,
-        signerAddress: signerAddress.toLowerCase(),
+        signerAddress: normalizeAddress(signerAddress),
         signerName,
       })
       .onConflictDoNothing()
@@ -141,7 +142,7 @@ export class SignerChangeService {
       .set({
         status: "executed",
         executedAt,
-        executedBy: executorAddress.toLowerCase(),
+        executedBy: normalizeAddress(executorAddress),
         txHash,
         updatedAt: executedAt,
       })

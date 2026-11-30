@@ -32,6 +32,9 @@ export const ENV = {
   PAYROLL_TOKEN_LOGO_URL: process.env.PAYROLL_TOKEN_LOGO_URL,
 
   // Blockchain
+  // Which chain family the app talks to. It decides what an address looks like,
+  // so it is read once and never inferred per request. Unset means evm.
+  CHAIN_KIND: cleanEnvValue(process.env.CHAIN_KIND)?.toLowerCase() || "evm",
   RPC_URL: process.env.RPC_URL,
   CHAIN_ID: Number.parseInt(process.env.CHAIN_ID || "84532", 10),
   // The ERC-20 salaries are paid in. Registered in the tokens table on first

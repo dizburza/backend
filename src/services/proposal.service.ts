@@ -9,6 +9,7 @@ import { TokenService } from "./token.service.js";
 import { eventHub } from "./events.service.js";
 import { isUniqueViolation } from "../utils/pgError.util.js";
 import logger from "../utils/logger.util.js";
+import { normalizeAddress } from "../chains/address.js";
 
 export type ProposalView = Proposal & {
   amountFormatted: string | null;
@@ -162,7 +163,7 @@ export class ProposalService {
 
       eventHub.publish({
         type: "proposal",
-        address: organization.contractAddress.toLowerCase(),
+        address: normalizeAddress(organization.contractAddress),
         organizationId,
         proposalId,
         action,
@@ -181,7 +182,7 @@ export class ProposalService {
     createdByAddress: string;
     createdByUserId?: string;
   }): Promise<ProposalView> {
-    const creator = input.createdByAddress.toLowerCase();
+    const creator = normalizeAddress(input.createdByAddress);
 
     if (!(await MembershipService.isSignerOf(input.organizationId, creator))) {
       throw new AppError("Only a signer of this organization can raise a proposal", 403);
@@ -293,7 +294,7 @@ export class ProposalService {
     choice: "for" | "against";
     comment?: string;
   }): Promise<ProposalView> {
-    const voter = input.voterAddress.toLowerCase();
+    const voter = normalizeAddress(input.voterAddress);
     const proposal = await ProposalService.getById(input.proposalId);
 
     if (!proposal) throw new AppError("Proposal not found", 404);
@@ -349,7 +350,7 @@ export class ProposalService {
     const proposal = await ProposalService.getById(id);
     if (!proposal) throw new AppError("Proposal not found", 404);
 
-    if (proposal.createdByAddress !== requestedBy.toLowerCase()) {
+    if (proposal.createdByAddress !== normalizeAddress(requestedBy)) {
       throw new AppError("Only the signer who raised this proposal can withdraw it", 403);
     }
 

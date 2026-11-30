@@ -21,8 +21,14 @@ import {
  */
 const tokenAmount = (name: string) => numeric(name, { precision: 78, scale: 0 });
 
-/** Checksummed addresses are stored lowercased so comparisons never surprise. */
-const address = (name: string) => varchar(name, { length: 42 });
+/**
+ * Held in the form `normalizeAddress` returns, so comparisons never surprise:
+ * lowercase for evm, upper case for Stellar. 56 fits a Stellar strkey, the
+ * widest address of any chain supported (see ADDRESS_MAX_LENGTH in
+ * chains/address.ts, kept as a literal here so drizzle-kit loads this file
+ * without the app config).
+ */
+const address = (name: string) => varchar(name, { length: 56 });
 
 const txHash = (name: string) => varchar(name, { length: 66 });
 
