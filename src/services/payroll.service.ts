@@ -28,6 +28,7 @@ export type BatchDetail = BatchPayroll & {
   approvalCount: number;
 };
 import { AppError } from "../middlewares/errorHandler.middleware.js";
+import { newOrganizationTaxDefaults } from "../utils/taxDefaults.util.js";
 import { MembershipService } from "./membership.service.js";
 import { TokenService } from "./token.service.js";
 import { OrganizationService } from "./organization.service.js";
@@ -237,6 +238,7 @@ export class PayrollService {
           payrollCurrency: data.settings?.payrollCurrency || "cNGN",
           defaultPaymentDay: data.settings?.defaultPaymentDay,
           timeZone: data.settings?.timeZone || "Africa/Lagos",
+          ...newOrganizationTaxDefaults(),
         })
         .returning();
 

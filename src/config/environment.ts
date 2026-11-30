@@ -108,6 +108,10 @@ export const ENV = {
   /** Never quote less than this, however cheap gas gets. */
   CASHLINK_FEE_MIN_NGN: Number.parseInt(process.env.CASHLINK_FEE_MIN_NGN || "10", 10),
 
+  // A state code, such as LA. When set, new organizations start with PAYE on and
+  // this as their state of residence. Left empty, tax is off until enabled.
+  DEFAULT_TAX_STATE_CODE: (process.env.DEFAULT_TAX_STATE_CODE || "").trim().toUpperCase(),
+
   // Cursor-based log worker. Unlike the live listener it survives downtime,
   // because progress is persisted per block rather than per session.
   INDEXER_ENABLED: (process.env.INDEXER_ENABLED || "true").toLowerCase() !== "false",
