@@ -17,14 +17,14 @@ Update: `cd /opt/dizburza && docker compose pull && docker compose up -d`. To pi
 **Public address.** A site block in Deduce's Caddyfile, then a graceful reload:
 
 ```
-api.<your domain> {
+dizburza.zplague.xyz {
 	reverse_proxy dizburza-api:5050
 }
 ```
 
 `docker exec plague-caddy-1 caddy validate --config /etc/caddy/Caddyfile && docker exec plague-caddy-1 caddy reload --config /etc/caddy/Caddyfile`
 
-**Vercel.** Set `BACKEND_URL=https://api.<your domain>`, `NEXT_PUBLIC_BACKEND_URL` the same, `NEXT_PUBLIC_CHAIN_KIND=stellar` and `NEXT_PUBLIC_STELLAR_FACTORY_ADDRESS`, then redeploy.
+**Vercel.** Set `BACKEND_URL=https://dizburza.zplague.xyz`, `NEXT_PUBLIC_BACKEND_URL` the same, `NEXT_PUBLIC_CHAIN_KIND=stellar` and `NEXT_PUBLIC_STELLAR_FACTORY_ADDRESS`, then redeploy.
 
 **Seeing it work.** Create an organization from the app. For a demo organization without the setup flow, run `backend/scripts/seed-stellar-demo.ts` against this database.
 

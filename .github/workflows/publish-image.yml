@@ -1,12 +1,12 @@
 # Builds the API image and pushes it to GHCR. The Lighthouse box pulls it, so
 # nothing is built on the box itself.
 #
-# Runs on main and on the stellar-chain branch, and by hand from the Actions tab.
+# Runs on main, and by hand from the Actions tab.
 name: Publish image
 
 on:
   push:
-    branches: [main, stellar-chain]
+    branches: [main]
   workflow_dispatch:
 
 concurrency:

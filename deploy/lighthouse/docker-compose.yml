@@ -22,7 +22,7 @@ services:
     restart: unless-stopped
 
   api:
-    image: ghcr.io/dizburza/backend:${API_TAG:-stellar-chain}
+    image: ghcr.io/dizburza/backend:${API_TAG:-main}
     # Pending migrations first, so a new image never meets an old schema.
     command: ["sh", "-c", "node dist/db/migrate.js && node dist/server.js"]
     depends_on:
