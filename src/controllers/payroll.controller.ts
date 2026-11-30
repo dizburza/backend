@@ -95,6 +95,20 @@ export class PayrollController {
    * GET /api/payroll/organizations/:id/batches
    * Get batches from database
    */
+  /** POST /api/payroll/organizations/:organizationId/recipient-check */
+  static readonly checkRecipients = asyncHandler(async (req: Request, res: Response) => {
+    const { organizationId } = req.params as any;
+    const notReady = await PayrollService.recipientsNotReady(organizationId, req.body.addresses);
+    ApiResponse.success(res, { notReady });
+  });
+
+  /** GET /api/payroll/batches/:batchName/readiness */
+  static readonly batchReadiness = asyncHandler(async (req: Request, res: Response) => {
+    const { batchName } = req.params as any;
+    const notReady = await PayrollService.recipientsNotReadyForBatch(batchName);
+    ApiResponse.success(res, { notReady });
+  });
+
   static readonly getBatches = asyncHandler(async (req: Request, res: Response) => {
     const { id } = req.params as any;
     const idParam = Array.isArray(id) ? id[0] : id;

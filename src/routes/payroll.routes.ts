@@ -9,7 +9,8 @@ import {
   validate,
   ValidationRules,
 } from "../middlewares/validation.middleware.js";
-import { param } from "express-validator";
+import { body, param } from "express-validator";
+import { ValidationUtil } from "../utils/validation.util.js";
 
 const router = Router();
 
@@ -20,6 +21,28 @@ router.post(
   requireOrganizationSigner,
   validate(ValidationRules.createBatch),
   PayrollController.recordBatchCreation
+);
+
+// Who among these could not receive the token yet. Pairs wallets with names,
+// so it is a signer's to ask.
+router.post(
+  "/organizations/:organizationId/recipient-check",
+  authenticate,
+  validate([
+    param("organizationId").isUUID().withMessage("Invalid organization ID"),
+    body("addresses").isArray({ min: 1, max: 100 }).withMessage("addresses must be a non-empty array"),
+    body("addresses.*").custom(ValidationUtil.isValidAddress).withMessage("Invalid wallet address"),
+  ]),
+  requireOrganizationSigner,
+  PayrollController.checkRecipients
+);
+
+router.get(
+  "/batches/:batchName/readiness",
+  authenticate,
+  requireBatchSigner,
+  validate([param("batchName").trim().notEmpty().withMessage("Batch name is required")]),
+  PayrollController.batchReadiness
 );
 
 // Approve batch

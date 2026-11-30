@@ -47,6 +47,13 @@ export interface ChainAdapter {
   ): Promise<{ raw: bigint; blockNumber?: number }>;
 
   /**
+   * Whether `account` can be sent `token` at all. Absent on chains where any
+   * address can receive. On Stellar an account needs a trustline first, and a
+   * transfer to one without it fails the whole transaction.
+   */
+  canReceive?(account: string, token: string): Promise<boolean>;
+
+  /**
    * The transfers of `token` inside one transaction. Empty when the transaction
    * is not found yet, failed, or moved no tokens. Never throws for "not mined".
    */

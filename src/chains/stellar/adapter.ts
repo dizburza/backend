@@ -51,6 +51,26 @@ export function createStellarAdapter(
       return { raw: BigInt(scValToNative(value) as bigint), blockNumber: ledger };
     },
 
+    async canReceive(account, token) {
+      const id = stellar(account);
+      // A contract account holds the token in its own storage, so there is no
+      // trustline to be missing.
+      if (!id.startsWith("G")) return true;
+      try {
+        await client.readOnly(stellar(token), "balance", [
+          nativeToScVal(Address.fromString(id), { type: "address" }),
+        ]);
+        return true;
+      } catch (error) {
+        // The token contract's own "no trustline" error. Anything else is an
+        // unreadable node, which must not be reported as a missing trustline.
+        if (/Error\(Contract, #13\)/.test(error instanceof Error ? error.message : String(error))) {
+          return false;
+        }
+        throw error;
+      }
+    },
+
     async resolveTransfers(txHash, token) {
       if (!isValidTxHash(txHash, "stellar")) return [];
 

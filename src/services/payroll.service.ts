@@ -41,6 +41,7 @@ import {
   AddEmployeeData,
 } from "../types/payroll.types.js";
 import { activeChainKind, normalizeAddress } from "../chains/address.js";
+import { chain } from "../chains/index.js";
 
 export class PayrollService {
   private static getDisplayUsername(username?: string): string | undefined {
@@ -1097,6 +1098,47 @@ export class PayrollService {
         totalAmountFormatted: ethers.formatUnits(batch.totalAmount, decimals),
         creatorJobRole,
       }))
+    );
+  }
+
+  /**
+   * Who in `addresses` could not be paid right now, with the name to show.
+   * Empty on a chain where anyone can receive. Checked before a batch is
+   * submitted or executed, since a transfer to an account that cannot hold the
+   * token fails the whole batch, and the chain's error does not say who.
+   */
+  static async recipientsNotReady(
+    organizationId: string,
+    addresses: string[]
+  ): Promise<Array<{ address: string; name: string }>> {
+    const adapter = await chain();
+    if (!adapter.canReceive) return [];
+
+    const { address: token } = await TokenService.getDefault();
+    const unique = [...new Set(addresses.map((a) => normalizeAddress(a)))];
+    const names = await db
+      .select({ address: organizationMembers.address, name: organizationMembers.name })
+      .from(organizationMembers)
+      .where(eq(organizationMembers.organizationId, organizationId));
+    const nameOf = new Map(names.map((n) => [n.address, n.name]));
+
+    const checked = await Promise.all(
+      unique.map(async (address) => ({ address, ok: await adapter.canReceive!(address, token) }))
+    );
+    return checked
+      .filter((c) => !c.ok)
+      .map((c) => ({ address: c.address, name: nameOf.get(c.address) ?? c.address }));
+  }
+
+  static async recipientsNotReadyForBatch(batchName: string) {
+    const batch = await this.requireBatch(batchName);
+    const recipients = await db
+      .select({ address: batchPayrollRecipients.walletAddress })
+      .from(batchPayrollRecipients)
+      .where(eq(batchPayrollRecipients.batchId, batch.id));
+    return this.recipientsNotReady(
+      batch.organizationId,
+      recipients.map((r) => r.address)
     );
   }
 

@@ -91,6 +91,30 @@ describe("stellar adapter", () => {
     assert.ok(calls.includes("decimals"));
   });
 
+  it("reports an account with no trustline as unable to receive, and a node outage as an error", async () => {
+    const account = Keypair.random().publicKey();
+    const missing = createStellarAdapter(
+      fakeClient({
+        async readOnly() {
+          throw new Error("HostError: Error(Contract, #13)");
+        },
+      })
+    );
+    assert.equal(await missing.canReceive!(account, TOKEN), false);
+
+    const down = createStellarAdapter(
+      fakeClient({
+        async readOnly() {
+          throw new Error("fetch failed");
+        },
+      })
+    );
+    await assert.rejects(() => down.canReceive!(account, TOKEN), /fetch failed/);
+
+    const contract = createStellarAdapter(fakeClient({}));
+    assert.equal(await contract.canReceive!(TREASURY, TOKEN), true, "contracts need no trustline");
+  });
+
   it("returns a balance as a bigint and the ledger it was read at", async () => {
     const adapter = createStellarAdapter(
       fakeClient({
