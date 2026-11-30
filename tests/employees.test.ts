@@ -76,4 +76,26 @@ describe("adding staff with a known wallet", () => {
     assert.equal(employees[0].firstname, "Test");
     assert.equal(employees[0].surname, "Staff4");
   });
+
+  it("records a batch for staff who have no user account, whatever id the browser sent", async () => {
+    const owner = ethers.Wallet.createRandom().address.toLowerCase();
+    const org = await organization({ owner });
+    const wallet = ethers.Wallet.createRandom().address;
+    await EmployeeInviteService.seed(org.id, [person(5, wallet)], owner);
+    const [member] = await sql`
+      select id from organization_members where organization_id = ${org.id} and role = 'employee'`;
+
+    const batch = await PayrollService.recordBatchCreation({
+      batchName: `b-${Date.now()}`,
+      organizationId: org.id,
+      organizationAddress: org.treasury,
+      creatorAddress: owner,
+      recipients: [
+        { userId: member.id, walletAddress: wallet, amount: "1000", employeeName: "Test Staff5" },
+      ],
+    });
+
+    assert.equal(batch.recipients.length, 1);
+    assert.equal(batch.recipients[0].userId, null);
+  });
 });

@@ -777,6 +777,16 @@ export class PayrollService {
       .reduce((sum, recipient) => sum + BigInt(recipient.amount), BigInt(0))
       .toString();
 
+    // The browser's id for someone who has not joined yet is their membership
+    // row, which is not a user and would break the foreign key. The wallet is
+    // the reliable link, and an unclaimed employee simply has no user yet.
+    const wallets = data.recipients.map((r) => normalizeAddress(r.walletAddress));
+    const knownUsers = await db
+      .select({ id: users.id, walletAddress: users.walletAddress })
+      .from(users)
+      .where(inArray(users.walletAddress, wallets));
+    const userByWallet = new Map(knownUsers.map((u) => [u.walletAddress, u.id]));
+
     const submittedAt = new Date();
     // 30 days, matching the smart contract.
     const expiresAt = new Date(submittedAt.getTime() + 30 * 24 * 60 * 60 * 1000);
@@ -800,7 +810,7 @@ export class PayrollService {
       await tx.insert(batchPayrollRecipients).values(
         data.recipients.map((r) => ({
           batchId: batch.id,
-          userId: r.userId,
+          userId: userByWallet.get(normalizeAddress(r.walletAddress)) ?? null,
           walletAddress: normalizeAddress(r.walletAddress),
           amount: r.amount,
           employeeName: r.employeeName,
