@@ -2,6 +2,7 @@ import { after, describe, it } from "node:test";
 import assert from "node:assert/strict";
 import { ethers } from "ethers";
 import { organization, server, sql } from "./helpers/harness.js";
+import { PayrollService } from "../src/services/payroll.service.js";
 import { EmployeeInviteService } from "../src/services/employee-invite.service.js";
 
 after(async () => {
@@ -62,5 +63,17 @@ describe("adding staff with a known wallet", () => {
     );
     assert.equal(rows[0].walletAddress, wallet);
     assert.equal(rows[0].surname, "Eze");
+  });
+
+  it("shows the entered name on the roster before the person has an account", async () => {
+    const owner = ethers.Wallet.createRandom().address.toLowerCase();
+    const org = await organization({ owner });
+    const wallet = ethers.Wallet.createRandom().address;
+
+    await EmployeeInviteService.seed(org.id, [person(4, wallet)], owner);
+    const { employees } = await PayrollService.getOrganizationEmployees(org.id);
+
+    assert.equal(employees[0].firstname, "Test");
+    assert.equal(employees[0].surname, "Staff4");
   });
 });

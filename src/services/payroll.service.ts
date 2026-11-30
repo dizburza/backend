@@ -706,8 +706,10 @@ export class PayrollService {
           membershipId: member.id,
           username: user?.username ?? "",
           displayUsername: this.getDisplayUsername(user?.username),
-          surname: user?.surname ?? "",
-          firstname: user?.firstname ?? "",
+          // Before someone claims their row there is no user, so the name the
+          // employer entered ("First Surname") is all there is to show.
+          surname: user?.surname || member.name.split(" ").slice(1).join(" "),
+          firstname: user?.firstname || member.name.split(" ")[0] || "",
           fullName: user?.fullName ?? member.name,
           walletAddress: member.address,
           // The invited address is the membership's, and it is the only one
